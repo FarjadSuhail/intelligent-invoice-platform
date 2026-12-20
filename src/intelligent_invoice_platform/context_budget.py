@@ -15,9 +15,7 @@ def fits_context_window(
 
     if context_window <= 0:
         raise ValueError("Context window must be positive")
-    
-    total_tokens = (
-        input_tokens + reserved_output_tokens + safety_margin
-    )
 
-    return total_token <= context_window
+    total_tokens = input_tokens + reserved_output_tokens + safety_margin
+
+    return total_tokens <= context_window
