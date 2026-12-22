@@ -1,5 +1,20 @@
-from ollama import AsyncClient
+from ollama import AsyncClient, ResponseError
 from time import perf_counter
+
+import httpx
+
+from intelligent_invoice_platform.gateway.exceptions import (
+    InvalidProviderResponseError,
+    ModelNotFoundError,
+    ProviderConnectionError,
+    ProviderError,
+    ProviderTimeoutError,
+)
+
+from intelligent_invoice_platform.gateway.exceptions import (
+    ModelNotFoundError,
+    ProviderError,
+)
 
 from intelligent_invoice_platform.gateway.providers.base import (
     BaseLLMProvider,
@@ -17,8 +32,9 @@ class OllamaProvider(BaseLLMProvider):
     def __init__(
         self,
         host: str = "http://localhost:11434",
+        timeout: float = 120.0
     ) -> None:
-        self._client = AsyncClient(host=host)
+        self._client = AsyncClient(host=host, timeout=timeout)
 
     @property
     def name(self) -> str:
@@ -45,14 +61,33 @@ class OllamaProvider(BaseLLMProvider):
             options["top_k"] = config.top_k
         
         start = perf_counter()
+        try:    
+            response = await self._client.chat(
+                model = request.model,
+                messages = messages,
+                options = options,
+                stream = False
+            )
         
-        response = await self._client.chat(
-            model = request.model,
-            messages = messages,
-            options = options,
-            stream = False
-        )
-        
+        except ResponseError as exc:
+            if exc.status_code == 404:
+                raise ModelNotFoundError(
+                    f"Model '{request.model}' not found"
+                ) from exc
+
+            raise ProviderError(
+                f"Ollama request failed with status code {exc.status_code}"
+            ) from exc
+        except httpx.TimeoutException as exc:
+            raise ProviderTimeoutError(
+                "Ollama request timed out"
+            ) from exc
+
+        except (ConnectionError, httpx.NetworkError) as exc:
+            raise ProviderConnectionError(
+                "Could not communicate with the Ollama server"
+            ) from exc   
+            
         end = perf_counter()
         latency_ms = (end - start) * 1000
         # print(response)
@@ -72,7 +107,7 @@ class OllamaProvider(BaseLLMProvider):
     )
         
         if response.message.content is None:
-            raise ValueError("Ollama returned no message content")
+            raise InvalidProviderResponseError("Ollama returned no message content")
         
         return LLMResponse(
             content=response.message.content,

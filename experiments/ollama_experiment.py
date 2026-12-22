@@ -9,12 +9,14 @@ from intelligent_invoice_platform.gateway.schemas import (
     Message,
 )
 
+from intelligent_invoice_platform.gateway.service import LLMGateway
 
 async def main() -> None:
     provider = OllamaProvider()
-
+    gateway = LLMGateway(provider)
+    
     request = LLMRequest(
-        model="NOOOOqwen2.5:3b",
+        model="qwen2.5:3b",
         messages=[
             Message(
                 role="user",
@@ -28,7 +30,8 @@ async def main() -> None:
     )
 
     # await provider.generate(request)
-    response = await provider.generate(request)
+    # response = await provider.generate(request)
+    response = await gateway.generate(request)
     print(response.model_dump_json(indent=4))
 
 
