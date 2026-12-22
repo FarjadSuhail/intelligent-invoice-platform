@@ -10,12 +10,16 @@ def fits_context_window(
     if reserved_output_tokens < 0:
         raise ValueError("Reserved output tokens cannot be negative")
 
-    if safety_margin < 0:
-        raise ValueError("Safety margin cannot be negative")
-
     if context_window <= 0:
         raise ValueError("Context window must be positive")
 
-    total_tokens = input_tokens + reserved_output_tokens + safety_margin
+    if safety_margin < 0:
+        raise ValueError("Safety margin cannot be negative")
+
+    total_tokens = (
+        input_tokens
+        + reserved_output_tokens
+        + safety_margin
+    )
 
     return total_tokens <= context_window

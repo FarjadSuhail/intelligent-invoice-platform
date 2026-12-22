@@ -8,6 +8,8 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "httpx>=0.29.0",
+    "ollama>=0.6.5",
     "pydantic>=2.14.4",
     "sentence-transformers>=6.3.0",
     "tiktoken>=0.14.0",
