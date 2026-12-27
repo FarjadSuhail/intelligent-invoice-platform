@@ -1,4 +1,4 @@
-from typing import Literal, Self
+from typing import Literal, Self, Any
 
 from pydantic import (
     BaseModel,
@@ -65,7 +65,8 @@ class LLMRequest(BaseModel):
     generation_config: GenerationConfig = Field(
         default_factory=GenerationConfig
     )
-
+    response_schema: dict[str, Any] | None = None
+    
     @field_validator("model")
     @classmethod
     def validate_model(cls, value: str) -> str:

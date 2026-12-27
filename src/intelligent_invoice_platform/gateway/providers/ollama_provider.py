@@ -61,12 +61,13 @@ class OllamaProvider(BaseLLMProvider):
             options["top_k"] = config.top_k
         
         start = perf_counter()
-        try:    
+        try:
             response = await self._client.chat(
-                model = request.model,
-                messages = messages,
-                options = options,
-                stream = False
+                model=request.model,
+                messages=messages,
+                options=options,
+                stream=False,
+                format=request.response_schema,
             )
         
         except ResponseError as exc:
