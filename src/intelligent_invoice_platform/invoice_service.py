@@ -17,6 +17,13 @@ from intelligent_invoice_platform.invoice_schemas import (
     InvoiceExtraction,
 )
 
+from intelligent_invoice_platform.invoice_validation import (
+    validate_invoice,
+)
+from intelligent_invoice_platform.processing_schemas import (
+    InvoiceProcessingResult,
+)
+
 
 async def extract_invoice_from_pdf(
     file_path: Path,
@@ -47,4 +54,22 @@ async def extract_invoice_from_pdf(
 
     return InvoiceExtraction.model_validate_json(
         response.content
+    )
+
+async def process_invoice(
+    file_path: Path,
+    gateway: LLMGateway,
+    model: str,
+) -> InvoiceProcessingResult:
+    """Extract and validate an invoice from a PDF."""
+    invoice = await extract_invoice_from_pdf(
+    file_path=file_path,
+    gateway=gateway,
+    model=model,
+)
+    validation = validate_invoice(invoice)
+    
+    return InvoiceProcessingResult(
+        invoice=invoice,
+        validation=validation,
     )
