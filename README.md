@@ -122,7 +122,3 @@ The smoke test needs installed Chrome and free port 4173. Set `BROWSER_CHANNEL=m
 In the [earlier five-document prompt study](docs/w2/LLM-007-results.md), V3 matched 36 of 40 fields and only one of three required nulls. The three current recordings are individual examples with schema-constrained extraction. They cannot establish production accuracy or prompt-injection resistance.
 
 Use only synthetic, non-sensitive text PDFs up to 10 MiB and 50 pages. Scans require OCR, which is outside this project. Uploads use temporary storage. Hosted mode sends extracted text to Groq. Invoice text is untrusted and the invoice route offers no tools. Schema checks and arithmetic cannot prove authenticity, prevent every injection or authorize payments.
-
-## Deployment and next steps
-
-Deploy `frontend/` as a static Vite project with no API URL for a recorded-only demonstration. The optional [Render blueprint](render.yaml) leaves live uploads off. Follow [deployment instructions](docs/DEPLOYMENT.md) before connecting a hosted service. Priorities for future work include broader adversarial fixtures, field-level evidence and stronger isolation for document parsing.
