@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  ArrowRight,
   ArrowUpRight,
   Braces,
   CalendarDays,
@@ -9,19 +8,15 @@ import {
   ChevronDown,
   CircleAlert,
   CircleCheck,
-  CloudUpload,
   Download,
   FileText,
   GitBranch,
-  HardDrive,
   Layers,
   LoaderCircle,
-  Radio,
   ScanLine,
   ShieldCheck,
-  X,
 } from "lucide-react";
-import { api, hosted, processDocument, type Output } from "./api";
+import { loadSample, type Output } from "./api";
 import "./style.css";
 
 const samples = [
@@ -41,15 +36,10 @@ const samples = [
 ];
 function save(output: Output) {
   const href = URL.createObjectURL(
-    new Blob(
-      [JSON.stringify(output.recording ? output : output.result, null, 2)],
-      { type: "application/json" },
-    ),
+    new Blob([JSON.stringify(output, null, 2)], { type: "application/json" }),
   );
   const link = document.createElement("a");
-  link.download = output.recording
-    ? "recorded-invoice.json"
-    : "live-invoice.json";
+  link.download = "recorded-invoice.json";
   link.href = href;
   link.click();
   setTimeout(() => URL.revokeObjectURL(href), 1000);
@@ -68,13 +58,10 @@ function Results({ output }: { output: Output }) {
         </button>
       </div>
       <div className="source">
-        <span className="dot" />{" "}
-        {output.recording ? "Recorded sample" : "Live AI inference"}{" "}
-        {output.recording && (
-          <span>
-            · {output.recording.provider} / {output.recording.model}
-          </span>
-        )}
+        <span className="dot" /> Recorded sample{" "}
+        <span>
+          · {output.recording.provider} / {output.recording.model}
+        </span>
       </div>
       <dl className="details">
         <div>
@@ -140,39 +127,22 @@ function Results({ output }: { output: Output }) {
 }
 
 function App() {
-  const [live, setLive] = useState(false);
   const [selected, select] = useState(0);
-  const [file, setFile] = useState<File | null>(null);
   const [output, setOutput] = useState<Output | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [drag, setDrag] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
   const current = useRef<AbortController | null>(null);
-  const sample = samples[selected];
-  function reset() {
-    current.current?.abort();
-    current.current = null;
-    setBusy(false);
-    setError("");
-    setOutput(null);
-    setFile(null);
-  }
-  async function run(isLive: boolean, index: number, upload: File | null) {
+  async function choose(index: number) {
+    select(index);
     current.current?.abort();
     const task = new AbortController();
     current.current = task;
-    const timeout = setTimeout(() => task.abort(), isLive ? 185000 : 12000);
+    const timeout = setTimeout(() => task.abort(), 12000);
     setBusy(true);
     setOutput(null);
     setError("");
     try {
-      const result = await processDocument(
-        isLive,
-        samples[index].key,
-        upload,
-        task.signal,
-      );
+      const result = await loadSample(samples[index].key, task.signal);
       if (task === current.current) setOutput(result);
     } catch (e) {
       if (task === current.current)
@@ -182,34 +152,10 @@ function App() {
       if (task === current.current) setBusy(false);
     }
   }
-  function choose(index: number) {
-    reset();
-    select(index);
-    if (!live) void run(false, index, null);
-  }
-  function mode(next: boolean) {
-    reset();
-    setLive(next);
-    if (!next) void run(false, selected, null);
-  }
   useEffect(() => {
-    void run(false, 0, null);
+    void choose(0);
     return () => current.current?.abort();
   }, []);
-  function upload(f?: File) {
-    if (!f) return;
-    if (!live) {
-      setError(
-        "Switch to Live AI before choosing a file. Recorded demo uses samples only.",
-      );
-      return;
-    }
-    reset();
-    if (!f.name.toLowerCase().endsWith(".pdf")) setError("Choose a PDF file.");
-    else if (!f.size) setError("The selected file is empty.");
-    else if (f.size > 10485760) setError("Choose a PDF up to 10 MiB.");
-    else setFile(f);
-  }
   return (
     <>
       <header>
@@ -224,16 +170,6 @@ function App() {
             </div>
           </div>
           <div className="flex items-center gap-5">
-            <div className="switch">
-              <button aria-pressed={!live} onClick={() => mode(false)}>
-                <Layers />
-                Recorded demo
-              </button>
-              <button aria-pressed={live} onClick={() => mode(true)}>
-                <Radio />
-                Live AI
-              </button>
-            </div>
             <a
               className="github"
               href="https://github.com/FarjadSuhail/intelligent-invoice-platform"
@@ -251,149 +187,66 @@ function App() {
         <div className="intro">
           <h1>Invoice workspace</h1>
           <p>
-            Extract invoice data, check financial totals and spot missing
-            details.
+            Select a sample invoice to explore extracted fields and validation
+            results.
           </p>
         </div>
         <div className="layout">
-          <section className="panel inputs">
-            <h2>
-              <Layers /> Document input
-            </h2>
-            <input
-              hidden
-              ref={input}
-              type="file"
-              accept=".pdf,application/pdf"
-              onChange={(e) => {
-                upload(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-            {!live && !api ? (
-              <div className="drop">
-                <FileText />
-                <strong>Three synthetic PDFs</strong>
-                <span>Select a sample or download its original</span>
-              </div>
-            ) : file ? (
-              <div className="picked">
-                <FileText />
-                <div className="min-w-0">
-                  <b className="block truncate">{file.name}</b>
-                  <p>{Math.ceil(file.size / 1024)} KiB · PDF</p>
+          <div>
+            <section className="panel inputs">
+              <h2>
+                <Layers /> Sample invoices
+              </h2>
+              {samples.map((s, j) => (
+                <div
+                  key={s.key}
+                  className={
+                    "sample sample-" + s.key + (selected === j ? " active" : "")
+                  }
+                >
+                  <button
+                    aria-pressed={selected === j}
+                    className="select"
+                    onClick={() => choose(j)}
+                  >
+                    <span className="paper" aria-hidden="true">
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                    <span>
+                      <strong>{s.title}</strong>
+                      <small>
+                        {s.name} · {s.lang}
+                      </small>
+                    </span>
+                    {selected === j && <Check className="tick" />}
+                  </button>
+                  <a
+                    href={"/samples/" + s.key + ".pdf"}
+                    download={s.title + ".pdf"}
+                    aria-label={"Download " + s.title}
+                  >
+                    <Download />
+                  </a>
                 </div>
-                <button aria-label="Remove file" onClick={reset}>
-                  <X />
-                </button>
-              </div>
-            ) : (
-              <button
-                className={"drop " + (drag ? "drag" : "")}
-                onClick={() =>
-                  live && api ? input.current?.click() : mode(true)
-                }
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDrag(true);
-                }}
-                onDragLeave={() => setDrag(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setDrag(false);
-                  if (api) upload(e.dataTransfer.files[0]);
-                }}
-                disabled={live && !api}
-              >
-                <CloudUpload />
-                <strong>
-                  {!api
-                    ? "Live uploads unavailable"
-                    : !live
-                      ? "Upload your own PDF"
-                      : "Drop a PDF or browse files"}
-                </strong>
-                <span>
-                  {!api
-                    ? "Explore the synthetic samples below"
-                    : !live
-                      ? "Switch to Live AI to upload"
-                      : "Text PDFs · 10 MiB · 50 pages"}
-                </span>
-              </button>
-            )}
-            {live && api && (
-              <p className="privacy">
-                Use synthetic or non-sensitive PDFs only.{" "}
-                {hosted
-                  ? "Hosted inference may send document text to Groq."
-                  : "Local inference uses Ollama."}
+              ))}
+            </section>
+            <details>
+              <summary>
+                <ShieldCheck />
+                How it works
+                <ChevronDown />
+              </summary>
+              <p>
+                These synthetic invoices were processed with local Qwen. Select
+                a sample to see its recorded results or download the PDF to
+                compare it with the original. Python checks the dates, missing
+                fields and financial totals.
               </p>
-            )}
-            <div className="divider">Sample invoices</div>
-            {samples.map((s, j) => (
-              <div
-                key={s.key}
-                className={
-                  "sample sample-" +
-                  s.key +
-                  (!file && selected === j ? " active" : "")
-                }
-              >
-                <button
-                  aria-pressed={!file && selected === j}
-                  className="select"
-                  onClick={() => choose(j)}
-                >
-                  <span className="paper" aria-hidden="true">
-                    <i />
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                  <span>
-                    <strong>{s.title}</strong>
-                    <small>
-                      {s.name} · {s.lang}
-                    </small>
-                  </span>
-                  {!file && selected === j && <Check className="tick" />}
-                </button>
-                <a
-                  href={"/samples/" + s.key + ".pdf"}
-                  download={s.title + ".pdf"}
-                  aria-label={"Download " + s.title}
-                >
-                  <Download />
-                </a>
-              </div>
-            ))}
-            <button
-              className="primary"
-              disabled={busy || (live && !api)}
-              onClick={() => {
-                void run(live, selected, file);
-                if (matchMedia("(max-width:810px)").matches)
-                  document.querySelector(".results")?.scrollIntoView();
-              }}
-            >
-              {busy ? (
-                <LoaderCircle className="animate-spin" />
-              ) : live ? (
-                <ScanLine />
-              ) : (
-                <HardDrive />
-              )}
-              {busy
-                ? live
-                  ? "Processing invoice…"
-                  : "Loading sample…"
-                : live
-                  ? "Process invoice"
-                  : "View recorded result"}
-              <ArrowRight />
-            </button>
-          </section>
+            </details>
+          </div>
           <section
             className="panel results"
             aria-live="polite"
@@ -402,53 +255,24 @@ function App() {
             {error ? (
               <div className="empty" role="alert">
                 <CircleAlert />
-                <h2>Unable to process invoice</h2>
+                <h2>Unable to load sample</h2>
                 <p>{error}</p>
-                <button className="export" onClick={() => mode(false)}>
-                  Explore recorded samples
+                <button className="export" onClick={() => choose(selected)}>
+                  Try again
                 </button>
               </div>
             ) : output ? (
               <Results output={output} />
             ) : (
               <div className="empty">
-                {busy ? (
-                  <LoaderCircle className="animate-spin" />
-                ) : (
-                  <ScanLine />
-                )}
-                <h2>
-                  {busy ? "Processing document" : "Ready for live extraction"}
-                </h2>
-                <p>{file?.name ?? sample.title}</p>
-                <p>
-                  {busy
-                    ? "Waiting for the result…"
-                    : api
-                      ? "Select Process invoice to run the model."
-                      : "Try the recorded demo to explore real sample results."}
-                </p>
+                <LoaderCircle className="animate-spin" /> Loading sample…
               </div>
             )}
           </section>
         </div>
-        <details>
-          <summary>
-            <ShieldCheck />
-            How it works
-            <ChevronDown />
-          </summary>
-          <p>
-            Recorded demo reads saved results from three synthetic PDFs. Live AI
-            extracts selectable text with PyMuPDF and requests eight fields
-            using a JSON schema. Pydantic checks the response and Python Decimal
-            checks totals. Review the original PDF before relying on any result.
-          </p>
-        </details>
       </main>
       <footer className="wrap flex justify-between gap-3 flex-wrap">
         <span>Invoice Lens · Intelligent Invoice Platform</span>
-        <span>Educational prototype · No payment approval</span>
       </footer>
     </>
   );

@@ -8,7 +8,7 @@ Review English and German invoices with a local language model and deterministic
 
 ## Try the samples
 
-The recorded demo runs in the browser without credentials or an inference server. Select a PDF to inspect the actual saved output, download its source or export the result as JSON. Live AI sends the PDF to FastAPI only when you choose **Process invoice**. A failed request never selects a recording automatically.
+The recorded demo runs in the browser without credentials or an inference server. Select a PDF to inspect the actual saved output, download its source or export the result as JSON.
 
 | Synthetic PDF | Observation from local Qwen |
 |---|---|
@@ -23,7 +23,7 @@ React, TypeScript, Vite and Tailwind provide the review interface. Python 3.12 h
 ```mermaid
 flowchart TD
   UI[React workspace] -->|Recorded| Files[Static PDFs and JSON]
-  UI -->|Live multipart PDF| API[FastAPI upload guard]
+  Client[Separate API client] -->|Multipart PDF| API[FastAPI upload guard]
   API --> Service[Invoice service]
   Service --> PDF[PyMuPDF ingestion]
   PDF --> Prompt[Prompt and JSON schema]
@@ -35,7 +35,7 @@ flowchart TD
   Data --> P[Pydantic validation]
   P --> V[Decimal and business rules]
   V --> R[InvoiceProcessingResult]
-  R --> UI
+  R --> Client
 ```
 
 ## Live processing
@@ -43,7 +43,7 @@ flowchart TD
 ```mermaid
 sequenceDiagram
   actor Reviewer
-  participant UI as React
+  participant UI as API client
   participant API as FastAPI
   participant PDF as PyMuPDF
   participant Model as Gateway
@@ -86,7 +86,7 @@ flowchart TD
 
 ## Run locally
 
-Use Node 22 LTS, npm, uv and Python 3.12. For the recorded experience only, run the frontend commands and keep **Recorded demo** selected.
+Use Node 22 LTS, npm, uv and Python 3.12. The sample dashboard runs independently of the API.
 
 ```powershell
 cd frontend
@@ -94,7 +94,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:5173. For live mode, start Ollama with `qwen2.5:3b` installed and run in a second terminal from the repository root.
+Open http://localhost:5173. For separate API testing, start Ollama with `qwen2.5:3b` installed and run in a second terminal from the repository root.
 
 ```powershell
 ollama list
@@ -102,7 +102,7 @@ uv sync --locked
 uv run uvicorn intelligent_invoice_platform.api:app --host 127.0.0.1 --port 8000
 ```
 
-Select **Live AI** and choose a synthetic file. Development defaults to loopback. Set `VITE_HOSTED=false` for local-only inference disclosure. Set backend variables in the shell before startup, for example `$env:OLLAMA_MODEL="qwen2.5:3b"`. See [.env.example](.env.example) and [frontend/.env.example](frontend/.env.example). Keep all keys on the server.
+Use Swagger or the request below to test the separate backend. See [.env.example](.env.example) for server settings.
 
 ### REST API
 
@@ -131,7 +131,7 @@ npm run build
 npm run smoke
 ```
 
-The smoke test needs installed Chrome and free port 4173. Set `BROWSER_CHANNEL=msedge` to use Edge. To include local inference, start the API on port 18713, free port 5173 and set `TEST_LOCAL=1` before running smoke. To replace the recorded fixtures deliberately, run `uv run python -m experiments.record_samples` from the repository root with local Qwen available.
+The smoke test needs installed Chrome and free port 4173. Set `BROWSER_CHANNEL=msedge` to use Edge. To replace the recorded fixtures deliberately, run `uv run python -m experiments.record_samples` from the repository root with local Qwen available.
 
 ## Evidence and limits
 

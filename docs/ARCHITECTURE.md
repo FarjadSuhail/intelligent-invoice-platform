@@ -1,6 +1,6 @@
 # Architecture
 
-**Two explicit data paths.** The Vite build serves the sample PDFs and recordings. The recorded path fetches only static files. The live path posts multipart field `file` to FastAPI. The client checks the response shape, displays string amounts without recalculation and labels absent values. An abort controller discards superseded requests. The browser does not choose providers, credentials or prompts.
+**Sample dashboard and separate API.** The Vite build serves static sample PDFs and recordings. Selecting a sample loads its JSON and preserves string amounts and missing values. Invoice processing remains accessible separately through the FastAPI multipart endpoint.
 
 **Admission and parsing.** One Uvicorn process accepts at most two concurrent POST requests and ten admitted requests per rolling minute. The ASGI guard checks the declared length before FastAPI parses multipart data. Clients must supply a length and cannot use chunked transfer. The HTTP server is responsible for matching the declared length. The 10 MiB file limit is checked again during 64 KiB copies. A server-generated file is closed before parsing and unlinked on context exit. PyMuPDF runs serially on a dedicated thread, checks actual PDF content and rejects encrypted, empty, >50-page and insufficient-text documents. Each page needs 20 stripped characters.
 

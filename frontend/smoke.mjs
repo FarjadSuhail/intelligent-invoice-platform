@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
-import { createServer, preview } from "vite";
+import { preview } from "vite";
 
 const server = await preview({
   preview: { host: "127.0.0.1", port: 4173, strictPort: true },
 });
-let browser, dev;
+let browser;
 try {
   browser = await chromium.launch({
     channel: process.env.BROWSER_CHANNEL || "chrome",
@@ -53,53 +53,14 @@ try {
     path: "../docs/screenshots/mobile.png",
     fullPage: true,
   });
-  await click("Live AI");
-  await see("Live uploads unavailable");
+  assert.equal(await page.locator("input[type=file]").count(), 0);
+  assert.equal(await page.getByText(/Live AI|Document input/).count(), 0);
+  assert.equal(await page.locator(".sample").count(), 3);
   console.log(
-    "Production demo, export, review, missing values, responsive layout and disabled live mode passed",
+    "Sample selection, export, review, missing fields and both layouts passed",
   );
-  if (process.env.TEST_LOCAL === "1") {
-    process.env.VITE_API_URL = "http://127.0.0.1:18713";
-    process.env.VITE_HOSTED = "false";
-    dev = await createServer({
-      server: { host: "127.0.0.1", port: 5173, strictPort: true },
-    });
-    await dev.listen();
-    await page.goto("http://127.0.0.1:5173/");
-    await see("RE-2026-042");
-    await click("Live AI");
-    await page
-      .locator("input")
-      .setInputFiles({
-        name: "invalid.txt",
-        mimeType: "text/plain",
-        buffer: Buffer.from("x"),
-      });
-    await see("Choose a PDF file.");
-    await page.locator("input").setInputFiles("public/samples/a.pdf");
-    await click("Process invoice");
-    await page.locator(".animate-spin").first().waitFor();
-    await see("RE-2026-042");
-    await see("No validation issues detected");
-    console.log("Live PDF via FastAPI and local model passed");
-    await page.route("**/invoices/process", (route) =>
-      route.fulfill({
-        status: 429,
-        headers: { "access-control-allow-origin": "*" },
-        body: "{}",
-      }),
-    );
-    await click(/Missing information/);
-    await click("Process invoice");
-    await see("Request limit or provider quota reached. Please try later.");
-    await click("Explore recorded samples");
-    await see("INV-2026-031");
-    console.log(
-      "Simulated quota failure and explicit return to recorded samples passed",
-    );
-  }
 } finally {
   await browser?.close();
-  await dev?.close();
+
   server.httpServer.close();
 }
