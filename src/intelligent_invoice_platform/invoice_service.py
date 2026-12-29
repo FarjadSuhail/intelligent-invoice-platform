@@ -1,4 +1,5 @@
-
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from intelligent_invoice_platform.document_ingestion import (
@@ -16,13 +17,15 @@ from intelligent_invoice_platform.invoice_prompts import (
 from intelligent_invoice_platform.invoice_schemas import (
     InvoiceExtraction,
 )
-
 from intelligent_invoice_platform.invoice_validation import (
     validate_invoice,
 )
 from intelligent_invoice_platform.processing_schemas import (
     InvoiceProcessingResult,
 )
+
+# Serialize PyMuPDF access while allowing concurrent async model calls.
+_pdf_worker = ThreadPoolExecutor(max_workers=1)
 
 
 async def extract_invoice_from_pdf(
@@ -32,11 +35,11 @@ async def extract_invoice_from_pdf(
 ) -> InvoiceExtraction:
     """Extract structured invoice information from a PDF."""
 
-    text = extract_pdf_text(file_path)
-
-    messages = build_invoice_messages(
-        text, SYSTEM_PROMPT_V1
+    text = await asyncio.get_running_loop().run_in_executor(
+        _pdf_worker, extract_pdf_text, file_path
     )
+
+    messages = build_invoice_messages(text, SYSTEM_PROMPT_V1)
 
     response_schema = InvoiceExtraction.model_json_schema()
 
@@ -52,9 +55,8 @@ async def extract_invoice_from_pdf(
 
     response = await gateway.generate(request)
 
-    return InvoiceExtraction.model_validate_json(
-        response.content
-    )
+    return InvoiceExtraction.model_validate_json(response.content)
+
 
 async def process_invoice(
     file_path: Path,
@@ -63,12 +65,12 @@ async def process_invoice(
 ) -> InvoiceProcessingResult:
     """Extract and validate an invoice from a PDF."""
     invoice = await extract_invoice_from_pdf(
-    file_path=file_path,
-    gateway=gateway,
-    model=model,
-)
+        file_path=file_path,
+        gateway=gateway,
+        model=model,
+    )
     validation = validate_invoice(invoice)
-    
+
     return InvoiceProcessingResult(
         invoice=invoice,
         validation=validation,
