@@ -27,9 +27,12 @@ def completion(monkeypatch):
     return mock
 
 
-def test_plain_text(completion):
+@pytest.mark.parametrize("schema", [None, {"type": "object"}])
+def test_plain_text(completion, schema):
     request = LLMRequest(
-        model="test", messages=[Message(role="user", content="  hello\n")]
+        model="test",
+        response_schema=schema,
+        messages=[Message(role="user", content="  hello\n")],
     )
     assert request.tools is None and request.messages[0].tool_calls == []
     message = SimpleNamespace(content="answer", tool_calls=None)
@@ -38,6 +41,12 @@ def test_plain_text(completion):
     )
     result = asyncio.run(litellm_provider.LiteLLMProvider().generate(request))
     assert result.content == "answer" and result.tool_calls == []
+    fmt = completion.await_args.kwargs["response_format"]
+    if schema is None:
+        assert fmt is None
+    else:
+        assert fmt["json_schema"]["schema"] == schema
+        assert fmt["json_schema"]["strict"] is True
     assert completion.await_args.kwargs["messages"] == [
         {"role": "user", "content": "  hello\n"}
     ]
@@ -47,7 +56,6 @@ def test_plain_text(completion):
     "options,reason",
     [
         ({"tools": INVOICE_TOOLS}, "Tool calling"),
-        ({"response_schema": {}}, "Structured output"),
         ({"generation_config": GenerationConfig(top_k=2)}, "top_k"),
         (
             {

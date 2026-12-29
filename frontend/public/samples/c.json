@@ -1,0 +1,41 @@
+{
+  "provider": "ollama",
+  "model": "qwen2.5:3b",
+  "recordedAt": "2026-12-29T16:07:53.573481+00:00",
+  "sha256": "d15c65a49ca422f5f9936a64f00e73c36336ec8ca9e3c7d96cdca034ee684736",
+  "result": {
+    "invoice": {
+      "invoice_number": "INV-2026-031",
+      "supplier_name": "Finch Example Ltd",
+      "invoice_date": "2026-03-15",
+      "due_date": null,
+      "currency": "EUR",
+      "net_amount": "1000.00",
+      "tax_amount": null,
+      "gross_amount": "1190.00"
+    },
+    "validation": {
+      "issues": [
+        {
+          "code": "MISSING_FIELD",
+          "severity": "warning",
+          "message": "Payment deadline is missing.",
+          "fields": [
+            "due_date"
+          ]
+        },
+        {
+          "code": "INCOMPLETE_TOTALS",
+          "severity": "warning",
+          "message": "Financial consistency cannot be verified because one or more monetary amounts are missing.",
+          "fields": [
+            "net_amount",
+            "tax_amount",
+            "gross_amount"
+          ]
+        }
+      ],
+      "requires_review": true
+    }
+  }
+}

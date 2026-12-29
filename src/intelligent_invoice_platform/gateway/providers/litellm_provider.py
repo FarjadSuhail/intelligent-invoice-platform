@@ -1,11 +1,12 @@
 from time import perf_counter
 
 from litellm import (
-    acompletion,
     APIConnectionError,
-    Timeout,
-    NotFoundError,
     APIError,
+    NotFoundError,
+    RateLimitError,
+    Timeout,
+    acompletion,
 )
 
 from intelligent_invoice_platform.gateway.exceptions import (
@@ -13,6 +14,7 @@ from intelligent_invoice_platform.gateway.exceptions import (
     ModelNotFoundError,
     ProviderConnectionError,
     ProviderError,
+    ProviderQuotaError,
     ProviderTimeoutError,
 )
 from intelligent_invoice_platform.gateway.providers.base import (
@@ -26,7 +28,6 @@ from intelligent_invoice_platform.gateway.schemas import (
 
 
 class LiteLLMProvider(BaseLLMProvider):
-
     def __init__(
         self,
         api_base: str | None = None,
@@ -46,27 +47,15 @@ class LiteLLMProvider(BaseLLMProvider):
 
         # Explicitly reject features not implemented yet.
         if request.tools:
-            raise ProviderError(
-                "Tool calling is not supported by this adapter yet"
-            )
-
-        # if request.response_schema is not None:
-        #     raise ProviderError(
-        #         "Structured output is not supported yet"
-        #     )
+            raise ProviderError("Tool calling is not supported by this adapter yet")
 
         if config.top_k is not None:
-            raise ProviderError(
-                "top_k is not supported by this adapter"
-            )
+            raise ProviderError("top_k is not supported by this adapter")
 
         if any(
-            message.role == "tool" or message.tool_calls
-            for message in request.messages
+            message.role == "tool" or message.tool_calls for message in request.messages
         ):
-            raise ProviderError(
-                "Tool conversation history is not supported yet"
-            )
+            raise ProviderError("Tool conversation history is not supported yet")
 
         messages = [
             {
@@ -75,7 +64,7 @@ class LiteLLMProvider(BaseLLMProvider):
             }
             for message in request.messages
         ]
-        
+
         response_format = None
 
         if request.response_schema is not None:
@@ -103,15 +92,13 @@ class LiteLLMProvider(BaseLLMProvider):
                 num_retries=0,
             )
 
+        except RateLimitError as exc:
+            raise ProviderQuotaError("Provider quota exceeded") from exc
         except Timeout as exc:
-            raise ProviderTimeoutError(
-                "LiteLLM request timed out"
-            ) from exc
+            raise ProviderTimeoutError("LiteLLM request timed out") from exc
 
         except NotFoundError as exc:
-            raise ModelNotFoundError(
-                f"Model unavailable: {request.model}"
-            ) from exc
+            raise ModelNotFoundError(f"Model unavailable: {request.model}") from exc
 
         except APIConnectionError as exc:
             raise ProviderConnectionError(
@@ -119,9 +106,7 @@ class LiteLLMProvider(BaseLLMProvider):
             ) from exc
 
         except APIError as exc:
-            raise ProviderError(
-                "LiteLLM generation failed"
-            ) from exc
+            raise ProviderError("LiteLLM generation failed") from exc
 
         latency_ms = (perf_counter() - start) * 1000
 
@@ -139,22 +124,14 @@ class LiteLLMProvider(BaseLLMProvider):
             )
 
         if content is None:
-            raise InvalidProviderResponseError(
-                "Provider returned no message content"
-            )
+            raise InvalidProviderResponseError("Provider returned no message content")
 
         usage = getattr(response, "usage", None)
 
         token_usage = TokenUsage(
-            input_tokens=(
-                usage.prompt_tokens if usage else None
-            ),
-            output_tokens=(
-                usage.completion_tokens if usage else None
-            ),
-            total_tokens=(
-                usage.total_tokens if usage else None
-            ),
+            input_tokens=(usage.prompt_tokens if usage else None),
+            output_tokens=(usage.completion_tokens if usage else None),
+            total_tokens=(usage.total_tokens if usage else None),
         )
 
         return LLMResponse(

@@ -1,0 +1,22 @@
+{
+  "provider": "ollama",
+  "model": "qwen2.5:3b",
+  "recordedAt": "2026-12-29T16:06:59.561136+00:00",
+  "sha256": "8198a0f9b1803b44c661c373ef14c56b9536e789a203e9b8b7a55a910f9f18ff",
+  "result": {
+    "invoice": {
+      "invoice_number": "RE-2026-042",
+      "supplier_name": "Muster GmbH",
+      "invoice_date": "2026-03-15",
+      "due_date": "2026-04-14",
+      "currency": "EUR",
+      "net_amount": "1000.00",
+      "tax_amount": "190.00",
+      "gross_amount": "1190.00"
+    },
+    "validation": {
+      "issues": [],
+      "requires_review": false
+    }
+  }
+}

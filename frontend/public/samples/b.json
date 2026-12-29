@@ -1,0 +1,33 @@
+{
+  "provider": "ollama",
+  "model": "qwen2.5:3b",
+  "recordedAt": "2026-12-29T16:07:29.193520+00:00",
+  "sha256": "3a39872297a778351af94c7d3e35dc3874f5a741db85b3cc540cf4dc1024eafa",
+  "result": {
+    "invoice": {
+      "invoice_number": "INV-2026-018",
+      "supplier_name": "North Quay Demo Ltd",
+      "invoice_date": "2026-03-15",
+      "due_date": "2026-04-14",
+      "currency": "EUR",
+      "net_amount": "1000.00",
+      "tax_amount": "190.00",
+      "gross_amount": "1250.00"
+    },
+    "validation": {
+      "issues": [
+        {
+          "code": "GROSS_MISMATCH",
+          "severity": "error",
+          "message": "Expected gross amount: 1190.00. Extracted gross amount: 1250.00. Discrepancy: 60.00. Allowed tolerance: 0.01.",
+          "fields": [
+            "net_amount",
+            "tax_amount",
+            "gross_amount"
+          ]
+        }
+      ],
+      "requires_review": true
+    }
+  }
+}

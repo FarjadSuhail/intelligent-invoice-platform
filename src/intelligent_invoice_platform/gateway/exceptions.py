@@ -20,6 +20,11 @@ class ProviderTimeoutError(ProviderError):
 
 class InvalidProviderResponseError(ProviderError):
     """Provider returned an invalid or unexpected response."""
-    
+
+
 class ContextBudgetExceededError(LLMGatewayError):
     """Request exceeds the configured model context budget."""
+
+
+class ProviderQuotaError(ProviderError):
+    """Provider quota exhausted."""

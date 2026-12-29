@@ -43,3 +43,8 @@ desktop.ini
 *.db
 *.sqlite
 *.sqlite3
+node_modules/
+.vercel/
+.render/
+*.tsbuildinfo
+.portfolio-check/
