@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 import pymupdf
@@ -27,6 +26,7 @@ class DocumentReadError(DocumentIngestionError):
 class InsufficientTextError(DocumentIngestionError):
     pass
 
+
 def extract_pdf_text(file_path: Path) -> str:
     """Extract validated PDF text while preserving page boundaries."""
 
@@ -35,7 +35,9 @@ def extract_pdf_text(file_path: Path) -> str:
     try:
         validate_pdf_file(file_path)
 
-        with pymupdf.open(file_path) as document:
+        # A failed PyMuPDF open can retain a Windows file handle. Read only
+        # after the size check so even malformed uploads can be unlinked.
+        with pymupdf.open(stream=file_path.read_bytes()) as document:
             validate_pdf_document(document)
 
             for page_number, page in enumerate(document, start=1):
@@ -43,14 +45,10 @@ def extract_pdf_text(file_path: Path) -> str:
 
                 validate_page_text(text, page_number)
 
-                pages.append(
-                    f"--- Page {page_number} ---\n{text}"
-                )
+                pages.append(f"--- Page {page_number} ---\n{text}")
 
     except (pymupdf.FileDataError, OSError) as exc:
-        raise DocumentReadError(
-            "Unable to read or process PDF document"
-        ) from exc
+        raise DocumentReadError("Unable to read or process PDF document") from exc
 
     return "\n\n".join(pages)
 
@@ -59,45 +57,36 @@ def validate_pdf_file(file_path: Path) -> None:
     """Validate filesystem properties before opening a PDF."""
 
     if not file_path.is_file():
-        raise InvalidDocumentError(
-            "Path does not point to an existing file"
-        )
+        raise InvalidDocumentError("Path does not point to an existing file")
 
     if file_path.suffix.lower() != ".pdf":
-        raise InvalidDocumentError(
-            "Only PDF files are supported"
-        )
+        raise InvalidDocumentError("Only PDF files are supported")
 
     if file_path.stat().st_size > MAX_FILE_SIZE_BYTES:
         raise DocumentTooLargeError(
             f"File exceeds the {MAX_FILE_SIZE_BYTES} byte limit"
         )
-        
+
+
 def validate_pdf_document(
     document: pymupdf.Document,
 ) -> None:
     """Validate the properties of an opened PDF document."""
 
     if not document.is_pdf:
-        raise InvalidDocumentError(
-            "Document is not a valid PDF"
-        )
+        raise InvalidDocumentError("Document is not a valid PDF")
 
     if document.needs_pass:
-        raise InvalidDocumentError(
-            "Password-protected PDFs are not supported"
-        )
+        raise InvalidDocumentError("Password-protected PDFs are not supported")
 
     if document.page_count == 0:
-        raise InvalidDocumentError(
-            "PDF contains no pages"
-        )
+        raise InvalidDocumentError("PDF contains no pages")
 
     if document.page_count > MAX_PAGES:
         raise DocumentTooLargeError(
-            f"PDF contains {document.page_count} pages. "
-            f"Maximum allowed: {MAX_PAGES}"
+            f"PDF contains {document.page_count} pages. Maximum allowed: {MAX_PAGES}"
         )
+
 
 def validate_page_text(
     text: str,
