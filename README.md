@@ -1,5 +1,7 @@
 # Invoice Lens · Intelligent Invoice Platform
 
+**[Open the live Invoice Lens demo](https://swift-khaki-s43vgfm.tmp.now/)**
+
 Review English and German invoices with a local language model and deterministic financial checks. An invoice can look plausible and still have inconsistent totals. Invoice Lens preserves the amounts on the page and reports the discrepancy separately.
 
 ![Invoice Lens displaying the recorded German invoice](docs/screenshots/workspace.png)
@@ -38,51 +40,33 @@ flowchart TD
   R --> Client
 ```
 
-## Live processing
+### How the gateway selects a provider
 
-```mermaid
-sequenceDiagram
-  actor Reviewer
-  participant UI as API client
-  participant API as FastAPI
-  participant PDF as PyMuPDF
-  participant Model as Gateway
-  participant Rules as Validation
-  Reviewer->>UI: Select sample or synthetic file
-  UI->>API: Upload PDF
-  API->>API: Enforce request and file limits
-  API->>PDF: Check format, pages and selectable text
-  PDF-->>API: Page text
-  API->>Model: Build prompt and request eight fields
-  Model-->>API: Inference response
-  API->>Rules: Parse schema and check dates and totals
-  Rules-->>API: Invoice and issues
-  API-->>UI: Remove temporary file and return JSON
-  UI-->>Reviewer: Render fields and review flag
-  Reviewer->>Reviewer: Verify against source and resolve issues
-```
+![ResilientLLMGateway wraps LLMGateway, which uses the same provider interface for Ollama, LiteLLM and simulated tests.](docs/diagrams/provider-stack.svg)
 
-## Reliability and fallback
+The invoice service uses the same interface for local Ollama and hosted inference through LiteLLM. The [resilience experiment](experiments/resilience_experiment.py) substitutes a simulated provider to reproduce failures without calling a model.
 
-The request path uses the recovered resilience component. Each adapter accepts the same request contract. The local policy allows two primary attempts. An optional installed fallback shares the remaining time. Hosted mode uses one attempt with SDK retries disabled. The outer HTTP deadline also covers upload and extraction.
+### What the latency numbers mean
 
-```mermaid
-flowchart TD
-  A[Overall gateway deadline] --> B[Primary provider with attempt timeout]
-  B --> C{Outcome}
-  C -->|Success| D[Return response]
-  C -->|Permanent error or quota| E[Terminal error]
-  C -->|Model unavailable| F{Fallback configured and time left?}
-  C -->|Connection or timeout| G{Attempts and time left?}
-  G -->|Yes| H[Capped exponential backoff with jitter]
-  H --> B
-  G -->|Exhausted| F
-  F -->|No| E
-  F -->|Yes| I[One fallback attempt with timeout]
-  I -->|Success| D
-  I -->|Failure| E
-  A -.->|Deadline exceeded anywhere| E
-```
+![Time to first token runs from the request to the first token. Generation continues until the response is complete. End-to-end latency spans both intervals.](docs/diagrams/token-latency.svg)
+
+Time to first token (TTFT) measures how long a user waits for output to begin. The invoice API waits for the complete response before validating it, so it does not report TTFT separately. The experiment below measures elapsed time across all attempts and waits.
+
+### When should the gateway retry?
+
+A lost connection might recover on the next attempt. Asking the same server for a model it doesn't have will fail again.
+
+| Simulated condition | Primary calls | Fallback calls | Outcome | Elapsed |
+|---|---:|---:|---|---:|
+| Connection failed once | 2 | 0 | Primary recovered | 106 ms |
+| Connection stayed down | 3 | 1 | Fallback succeeded | 316 ms |
+| Model unavailable | 1 | 1 | Fallback succeeded | 1 ms |
+| Invalid request | 1 | 0 | Returned the error | 5 ms |
+| Five-second delay with a 200 ms deadline | 1 | 0 | Timed out | 212 ms |
+
+These times come from one run with jitter disabled. They include the configured waits of 100 ms and 200 ms. The deadline covers the entire request, so once it expired there was no time left for fallback. Run `uv run python -m experiments.resilience_experiment` to reproduce the cases.
+
+The separate [invoice API](src/intelligent_invoice_platform/api.py) uses a smaller retry budget. Native Ollama gets up to two primary attempts of 80 seconds within 165 seconds overall. The optional hosted LiteLLM path gets one 60-second attempt with SDK retries disabled to avoid duplicate calls. Browsing the sample dashboard makes no inference requests.
 
 ## Run locally
 

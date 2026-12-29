@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="350" viewBox="0 0 800 350" role="img" aria-labelledby="title">
+  <title id="title">Gateway layers and interchangeable real and simulated providers</title>
+  <g fill="#fcfcfc" stroke="#dedede">
+    <rect x="19" y="13" width="768" height="324" rx="14"/>
+    <rect x="32" y="26" width="742" height="44" rx="8"/>
+    <rect x="32" y="104" width="742" height="44" rx="8"/>
+    <rect x="32" y="182" width="742" height="44" rx="8"/>
+    <rect x="32" y="264" width="244" height="60" rx="8"/>
+    <rect x="280" y="264" width="245" height="60" rx="8"/>
+    <rect x="529" y="264" width="245" height="60" rx="8" stroke="#19ad49"/>
+  </g>
+  <path d="M403 77v10m-4-4 4 4 4-4M403 155v10m-4-4 4 4 4-4M403 230v30M293 260v-20h220v20" fill="none" stroke="#222" stroke-width="1.5"/>
+  <g font-family="Segoe UI, Arial, sans-serif" text-anchor="middle" font-size="16" fill="#111">
+    <text x="403" y="54">ResilientLLMGateway</text>
+    <text x="403" y="132">LLMGateway</text>
+    <text x="403" y="210">BaseLLMProvider</text>
+    <g font-size="15">
+      <text x="154" y="288">Ollama</text>
+      <text x="403" y="288">LiteLLM</text>
+      <text x="651" y="288">Simulated</text>
+      <g fill="#505050">
+        <text x="154" y="311">Real</text>
+        <text x="403" y="311">Real</text>
+        <text x="651" y="311">Testing</text>
+      </g>
+    </g>
+  </g>
+</svg>
